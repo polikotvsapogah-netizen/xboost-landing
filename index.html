@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>EasyBoost — Лёгкий буст для X</title>
+<meta name="description" content="Подписчики, лайки, ретвиты и просмотры в X через Telegram-бота. Старт за 30 секунд." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  /* ========== reset + tokens ========== */
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#000; --bg-elev:#080808; --bg-card:#0a0a0a;
+    --fg:#fff; --fg-2:#a1a1a1; --fg-3:#5a5a5a;
+    --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.14);
+    --accent:#1d9bf0; --accent-2:#7dd3fc;
+    --pos:#34d399; --neg:#f87171; --warn:#fbbf24;
+    --r-sm:5px; --r:9px; --r-lg:14px;
+    --t:cubic-bezier(.16,1,.3,1);
+    --t-fast:cubic-bezier(.2,.7,.2,1);
+    --pad: clamp(20px, 4vw, 56px);
+    --max: 1240px;
+    --mono:'Geist Mono',ui-monospace,Menlo,monospace;
+  }
+  html[data-theme="light"]{
+    --bg:#fafafa; --bg-elev:#fff; --bg-card:#fff;
+    --fg:#0a0a0a; --fg-2:#525252; --fg-3:#a3a3a3;
+    --line:rgba(0,0,0,.07); --line-2:rgba(0,0,0,.12);
+  }
+  html,body{background:var(--bg);color:var(--fg);font-family:'Geist',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-feature-settings:"ss01","cv11";letter-spacing:-.011em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+  body{min-height:100dvh;display:flex;flex-direction:column;position:relative}
+  /* subtle grain */
+  body::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.035;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+  html[data-theme="light"] body::before{opacity:.05;mix-blend-mode:multiply}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  ::selection{background:var(--fg);color:var(--bg)}
+
+  /* ========== layout ========== */
+  .wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 var(--pad);position:relative;z-index:2}
+  section{position:relative;padding:clamp(72px,12vh,160px) 0;z-index:2}
+
+  /* ========== nav ========== */
+  .nav{position:fixed;top:14px;left:0;right:0;z-index:50;display:flex;justify-content:center;pointer-events:none}
+  .nav-inner{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:6px;background:color-mix(in oklab,var(--bg) 70%,transparent);backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);border:1px solid var(--line);border-radius:999px}
+  .logo{display:flex;align-items:center;gap:8px;padding:6px 12px;font-weight:500;letter-spacing:-.02em}
+  .logo-letters{display:inline-flex}
+  .logo-letters span{display:inline-block;opacity:0;transform:translateY(8px);animation:logoIn .6s var(--t) forwards}
+  .logo-mark{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#fff,#9ca3af);display:grid;place-items:center;color:#000;font-family:var(--mono);font-size:13px;font-weight:600}
+  html[data-theme="light"] .logo-mark{background:linear-gradient(135deg,#0a0a0a,#525252);color:#fff}
+  @keyframes logoIn{to{opacity:1;transform:translateY(0)}}
+  .lang{display:flex;background:var(--bg-card);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+  .lang button{padding:5px 10px;font-size:12px;font-family:var(--mono);color:var(--fg-2);border-radius:999px;transition:all .25s var(--t-fast)}
+  .lang button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+  .lang button:hover:not([aria-pressed="true"]){color:var(--fg)}
+  .nav-cta{padding:8px 16px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:13px;font-weight:500;transition:transform .2s var(--t-fast),opacity .2s}
+  .nav-cta:hover{transform:translateY(-1px)}
+  .nav-cta:active{transform:translateY(0) scale(.98)}
+  .theme-toggle{width:32px;height:32px;border-radius:999px;display:grid;place-items:center;color:var(--fg-2);transition:color .2s}
+  .theme-toggle:hover{color:var(--fg)}
+
+  /* ========== hero ========== */
+  .hero{padding-top:clamp(120px,18vh,200px);padding-bottom:clamp(40px,5vh,80px);overflow:hidden;position:relative}
+  .hero-canvas{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.85}
+  .hero-mesh{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.35;background:
+    radial-gradient(60% 50% at 30% 20%,rgba(29,155,240,.18),transparent 70%),
+    radial-gradient(50% 60% at 80% 30%,rgba(125,211,252,.08),transparent 70%);
+    animation:mesh 18s ease-in-out infinite alternate}
+  @keyframes mesh{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3%,2%,0) scale(1.05)}}
+  .hero-inner{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px}
+  .hero-shrink{will-change:transform,opacity;transform-origin:center top}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line-2);border-radius:999px;font-family:var(--mono);font-size:12px;color:var(--fg-2);background:color-mix(in oklab,var(--bg-card) 70%,transparent)}
+  .pill-dot{width:6px;height:6px;border-radius:999px;background:var(--pos);box-shadow:0 0 0 3px color-mix(in oklab,var(--pos) 25%,transparent);animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in oklab,var(--pos) 12%,transparent)}}
+
+  h1.headline{font-size:clamp(48px,9vw,140px);line-height:.92;letter-spacing:-.05em;font-weight:500;max-width:14ch}
+  h1.headline em{font-style:normal;color:var(--accent);font-weight:500}
+  /* kinetic text */
+  .kt{display:inline-block}
+  .kt-line{display:block;overflow:hidden;padding:0 .03em}
+  .kt-word{display:inline-block;overflow:hidden;vertical-align:top}
+  .kt-word + .kt-word{margin-left:.22em}
+  .kt-word > span{display:inline-block;transform:translateY(110%);opacity:0;will-change:transform,opacity}
+  .kt-run .kt-word > span{animation:ktUp .9s var(--t) forwards}
+
+  .kt-char{display:inline-block;overflow:hidden;vertical-align:top}
+  .kt-char > span{display:inline-block;transform:translateY(110%);opacity:0;will-change:transform,opacity}
+  .kt-run .kt-char > span{animation:ktUp .85s var(--t) forwards}
+  @keyframes ktUp{to{transform:translateY(0);opacity:1}}
+
+  .reveal{opacity:0;transform:translateY(20px);animation:reveal .9s var(--t) forwards}
+  .reveal-d2{animation-delay:.55s} .reveal-d3{animation-delay:.85s} .reveal-d4{animation-delay:1.05s}
+  @keyframes reveal{to{opacity:1;transform:translateY(0)}}
+
+  .lede{font-size:clamp(15px,1.4vw,18px);color:var(--fg-2);max-width:54ch;line-height:1.6}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .mag{display:inline-block;will-change:transform;transition:transform .35s var(--t)}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:var(--r);font-size:15px;font-weight:500;transition:transform .2s var(--t-fast),background .2s var(--t-fast),border-color .2s var(--t-fast);position:relative;overflow:hidden}
+  .btn-primary{background:var(--fg);color:var(--bg)}
+  .btn-primary:hover{transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+  .btn-ghost:hover{border-color:var(--fg);background:var(--bg-card)}
+  .btn .ic{width:16px;height:16px;flex-shrink:0}
+
+  /* ========== ticker ========== */
+  .ticker{position:relative;z-index:1;margin-top:24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;max-width:920px;font-family:var(--mono)}
+  .tick{padding:18px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r);text-align:left;display:flex;flex-direction:column;gap:6px}
+  .tick-label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--fg-3)}
+  .tick-val{font-size:clamp(20px,2.4vw,28px);color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline}
+  .tick-delta{font-size:12px;color:var(--pos)}
+  @media (max-width:760px){.ticker{grid-template-columns:repeat(2,1fr)}}
+
+  /* ========== marquee ========== */
+  .marquee{position:relative;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;font-family:var(--mono);font-size:13px;color:var(--fg-2);background:var(--bg);padding:18px 0;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .marquee-track{display:inline-flex;white-space:nowrap;animation:mq 38s linear infinite;will-change:transform}
+  .marquee-track > span{display:inline-flex;align-items:center;gap:18px;padding:0 22px}
+  .marquee-track i{font-style:normal;color:var(--fg)}
+  .marquee-track .dotsep{width:4px;height:4px;border-radius:999px;background:var(--fg-3)}
+  @keyframes mq{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+
+  /* ========== section eyebrow ========== */
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--fg-2);text-transform:uppercase;letter-spacing:.16em;margin-bottom:18px;font-weight:500}
+  .eyebrow .num{color:var(--fg);font-weight:600}
+  .eyebrow .slash{color:var(--fg-3)}
+  .h2{font-size:clamp(40px,5.5vw,72px);line-height:.98;letter-spacing:-.04em;font-weight:500;max-width:18ch}
+  .sub{margin-top:18px;color:var(--fg-2);max-width:62ch;font-size:clamp(15px,1.2vw,17px);line-height:1.6}
+
+  /* ========== services ========== */
+  .services-grid{margin-top:48px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .svc{position:relative;padding:24px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-lg);transition:transform .35s var(--t),border-color .35s var(--t),background .35s var(--t);min-height:260px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;animation:float 6s ease-in-out infinite;transform-style:preserve-3d;will-change:transform}
+  .svc:nth-child(2){animation-delay:-1.5s}
+  .svc:nth-child(3){animation-delay:-3s}
+  .svc:nth-child(4){animation-delay:-4.5s}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .svc-inner{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:space-between;height:100%;transform:translateZ(0);transition:transform .25s var(--t)}
+  .svc:hover{border-color:var(--line-2);background:var(--bg-elev)}
+  .svc-glow{position:absolute;inset:auto -20% -40% auto;width:200px;height:200px;border-radius:999px;background:radial-gradient(circle,var(--accent),transparent 70%);opacity:0;transition:opacity .5s var(--t);filter:blur(40px)}
+  .svc:hover .svc-glow{opacity:.18}
+  .svc-num{font-family:var(--mono);font-size:11px;color:var(--fg-3);letter-spacing:.1em}
+  .svc-icon{width:32px;height:32px;color:var(--fg-2);transition:color .3s}
+  .svc:hover .svc-icon{color:var(--fg)}
+  .svc-title{font-size:22px;font-weight:500;letter-spacing:-.02em;margin-top:auto;margin-bottom:6px}
+  .svc-desc{font-size:13px;color:var(--fg-2);line-height:1.5}
+  .svc-min{margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--fg-3)}
+  @media (max-width:980px){.services-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:520px){.services-grid{grid-template-columns:1fr}}
+
+  /* ========== dashboard ========== */
+  .dash{margin-top:48px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+  .dash-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+  .dash-head .dots{display:flex;gap:6px}
+  .dash-head .dots span{width:10px;height:10px;border-radius:999px;background:var(--line-2)}
+  .dash-tiles{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+  .tile{padding:24px 22px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+  .tile:last-child{border-right:0}
+  .tile-label{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--fg-2);font-weight:500}
+  .tile-val{font-size:clamp(28px,3.6vw,46px);font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:8px;font-family:var(--mono)}
+  .tile-val .unit{font-size:14px;color:var(--fg-2);font-weight:400}
+  .tile-trend{font-family:var(--mono);font-size:12px;color:var(--pos);display:flex;align-items:center;gap:4px}
+  .tile-trend.neg{color:var(--neg)}
+  /* slot machine digits */
+  .slot{display:inline-flex;line-height:1;font-variant-numeric:tabular-nums}
+  .slot-d{display:inline-block;height:1em;overflow:hidden;vertical-align:top;position:relative}
+  .slot-d.sep{width:.35ch}
+  .slot-col{display:flex;flex-direction:column;transition:transform .8s var(--t);will-change:transform}
+  .slot-col span{display:block;height:1em;line-height:1}
+  @media (max-width:760px){.dash-tiles{grid-template-columns:1fr}.tile{border-right:0;border-bottom:1px solid var(--line)}.tile:last-child{border-bottom:0}}
+
+  .dash-tables{display:grid;grid-template-columns:1.3fr 1fr}
+  .dash-tables>div:first-child{border-right:1px solid var(--line)}
+  .tbl{padding:18px 22px}
+  .tbl-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .tbl-h h3{font-size:14px;font-weight:500;letter-spacing:-.005em}
+  .tbl-h .live{font-family:var(--mono);font-size:11px;color:var(--fg-2);display:flex;align-items:center;gap:6px;font-weight:500}
+  .tbl-h .live .dot{width:6px;height:6px;border-radius:999px;background:var(--pos);animation:pulse 2s ease-in-out infinite}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{text-align:left;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--fg-2);font-weight:500;padding:10px 8px;border-bottom:1px solid var(--line)}
+  td{padding:12px 8px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr{transition:background .2s var(--t-fast)}
+  tbody tr:hover{background:color-mix(in oklab,var(--fg) 4%,transparent)}
+  td.col-client{display:flex;align-items:center;gap:10px}
+  .avatar{width:26px;height:26px;border-radius:var(--r-sm);background:linear-gradient(135deg,#3b82f6,#a855f7);font-family:var(--mono);font-size:11px;color:#fff;display:grid;place-items:center;flex-shrink:0;font-weight:500}
+  .link-cell{font-family:var(--mono);color:var(--fg-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;display:inline-block;vertical-align:middle}
+  .amount{font-family:var(--mono);color:var(--pos)}
+  .when{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:var(--r-sm);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;border:1px solid var(--line-2);font-weight:500}
+  .badge.ok{color:var(--pos);border-color:color-mix(in oklab,var(--pos) 30%,transparent)}
+  .badge.run{color:var(--accent);border-color:color-mix(in oklab,var(--accent) 30%,transparent)}
+  .badge.que{color:var(--warn);border-color:color-mix(in oklab,var(--warn) 30%,transparent)}
+  @media (max-width:900px){.dash-tables{grid-template-columns:1fr}.dash-tables>div:first-child{border-right:0;border-bottom:1px solid var(--line)}}
+
+  /* ========== how it works ========== */
+  .how-grid{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .step{padding:28px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-lg);position:relative;min-height:200px}
+  .step-num{font-family:var(--mono);font-size:11px;color:var(--fg-2);letter-spacing:.12em;font-weight:500}
+  .step-t{font-size:22px;font-weight:500;letter-spacing:-.02em;margin:18px 0 10px}
+  .step-d{color:var(--fg-2);font-size:14px;line-height:1.55}
+  @media (max-width:820px){.how-grid{grid-template-columns:1fr}}
+
+  /* ========== pricing ========== */
+  .price-grid{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .price{padding:28px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;gap:18px;position:relative;transition:border-color .3s var(--t),background .3s var(--t)}
+  .price:hover{border-color:var(--line-2)}
+  .price.pop{border-color:var(--accent);background:linear-gradient(180deg,color-mix(in oklab,var(--accent) 5%,var(--bg-card)),var(--bg-card))}
+  .price.pop::before{content:attr(data-badge);position:absolute;top:14px;right:14px;padding:3px 9px;border-radius:var(--r-sm);background:var(--accent);color:#fff;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:500}
+  .price-name{font-family:var(--mono);font-size:13px;color:var(--fg-2);text-transform:uppercase;letter-spacing:.12em;font-weight:500}
+  .price-amt{font-size:52px;font-weight:500;letter-spacing:-.045em;line-height:1;font-family:var(--mono)}
+  .price-amt small{font-size:14px;color:var(--fg-2);font-weight:400;letter-spacing:0;margin-left:6px;font-family:'Geist',sans-serif}
+  .price-list{display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--fg-2);margin-top:6px}
+  .price-list li{display:flex;align-items:center;gap:10px;list-style:none}
+  .price-list li::before{content:"";width:14px;height:14px;border-radius:999px;background:color-mix(in oklab,var(--pos) 18%,transparent);flex-shrink:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2334d399' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");background-size:9px;background-repeat:no-repeat;background-position:center}
+  .price .btn{margin-top:auto;justify-content:center}
+  @media (max-width:820px){.price-grid{grid-template-columns:1fr}}
+
+  /* ========== final cta ========== */
+  .final-cta{margin-top:24px;padding:clamp(40px,8vh,80px) clamp(24px,5vw,60px);background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-lg);text-align:center;position:relative;overflow:hidden}
+  .final-cta::before{content:"";position:absolute;inset:auto;top:50%;left:50%;width:600px;height:600px;border-radius:999px;background:radial-gradient(circle,color-mix(in oklab,var(--accent) 22%,transparent),transparent 65%);transform:translate(-50%,-50%);filter:blur(40px);pointer-events:none}
+  .final-cta>*{position:relative}
+  .final-cta h2{font-size:clamp(32px,5vw,64px);font-weight:500;letter-spacing:-.04em;line-height:1.02}
+  .final-cta p{margin-top:14px;color:var(--fg-2);font-size:16px}
+  .final-cta .btn{margin-top:28px}
+
+  /* ========== footer ========== */
+  footer{margin-top:auto;padding:32px 0;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--fg-3);position:relative;z-index:2}
+  .foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+  .foot-links{display:flex;gap:18px}
+  .foot-links a{transition:color .2s}
+  .foot-links a:hover{color:var(--fg)}
+
+  /* ========== utils ========== */
+  .scroll-reveal{opacity:0;transform:translateY(44px);transition:opacity 1s var(--t),transform 1s var(--t)}
+  .scroll-reveal.in{opacity:1;transform:translateY(0)}
+  .scroll-stagger > *{opacity:0;transform:translateY(36px);transition:opacity .9s var(--t),transform .9s var(--t)}
+  .scroll-stagger.in > *{opacity:1;transform:translateY(0)}
+  .scroll-stagger.in > *:nth-child(1){transition-delay:.05s}
+  .scroll-stagger.in > *:nth-child(2){transition-delay:.13s}
+  .scroll-stagger.in > *:nth-child(3){transition-delay:.21s}
+  .scroll-stagger.in > *:nth-child(4){transition-delay:.29s}
+
+  /* ========== reduced motion ========== */
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+    .kt-word > span,.kt-char > span{transform:none !important;opacity:1 !important}
+    .reveal{opacity:1 !important;transform:none !important}
+    .scroll-reveal,.scroll-stagger > *{opacity:1 !important;transform:none !important}
+    .marquee-track{animation:none !important}
+    .svc{animation:none !important}
+    .hero-canvas{display:none}
+  }
+
+  /* ========== mobile nav adjust ========== */
+  @media (max-width:640px){
+    .nav-inner .logo span:not(.logo-mark){display:none}
+    .nav-cta{padding:8px 12px;font-size:12px}
+    .lang button{padding:5px 7px}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="#" class="logo"><span class="logo-mark">E</span><span class="logo-letters" id="logoWord"></span></a>
+    <div class="lang" role="tablist" aria-label="Language">
+      <button data-lang="ru" aria-pressed="true">RU</button>
+      <button data-lang="en" aria-pressed="false">EN</button>
+      <button data-lang="zh" aria-pressed="false">中</button>
+      <button data-lang="es" aria-pressed="false">ES</button>
+    </div>
+    <button class="theme-toggle" aria-label="Toggle theme" id="themeBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="themeIc"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M18.36 5.64l-1.41 1.41M7.05 16.95l-1.41 1.41M18.36 18.36l-1.41-1.41M7.05 7.05L5.64 5.64"/></svg>
+    </button>
+    <span class="mag"><a href="#cta" class="nav-cta" data-i18n='nav_boost'>Купить</a></span>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <canvas class="hero-canvas" id="heroDots"></canvas>
+    <div class="hero-mesh"></div>
+    <div class="wrap hero-inner hero-shrink" id="heroShrink">
+      <span class="pill reveal"><span class="pill-dot"></span><span data-i18n="hero_pill">10 847 заказов сегодня</span></span>
+      <h1 class="headline">
+        <span class="kt" id="ktLine1" data-kt="words" data-i18n='hero_l1'>Лёгкий буст</span><br/>
+        <span class="kt" id="ktLine2" data-kt="words" data-i18n="hero_l2">для</span> <em>X</em>
+      </h1>
+      <p class="lede reveal reveal-d3" data-i18n='hero_lede'>
+        Подписчики, лайки, ретвиты и просмотры в X. Подключи Telegram-бота за 30 секунд — оплата Stars или USDT, постепенный естественный приток.
+      </p>
+      <div class="cta-row reveal reveal-d4">
+        <span class="mag"><a href="#cta" class="btn btn-primary">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          <span data-i18n="hero_cta">Подключить через Telegram</span>
+        </a></span>
+        <span class="mag"><a href="#dash" class="btn btn-ghost">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <span data-i18n="hero_demo">Посмотреть панель</span>
+        </a></span>
+      </div>
+
+      <div class="ticker reveal reveal-d4">
+        <div class="tick">
+          <span class="tick-label" data-i18n="t_followers">Подписчики / 24ч</span>
+          <span class="tick-val"><span class="slot" data-counter="184729"></span></span>
+          <span class="tick-delta">+12.4%</span>
+        </div>
+        <div class="tick">
+          <span class="tick-label" data-i18n="t_likes">Лайки / 24ч</span>
+          <span class="tick-val"><span class="slot" data-counter="2480913"></span></span>
+          <span class="tick-delta">+8.7%</span>
+        </div>
+        <div class="tick">
+          <span class="tick-label" data-i18n="t_views">Просмотры / 24ч</span>
+          <span class="tick-val"><span class="slot" data-counter="9217004"></span></span>
+          <span class="tick-delta">+22.1%</span>
+        </div>
+        <div class="tick">
+          <span class="tick-label" data-i18n="t_uptime">Аптайм 30д</span>
+          <span class="tick-val">99.97<span style="color:var(--fg-2);font-size:.7em">%</span></span>
+          <span class="tick-delta" data-i18n="t_uptime_delta">все системы в норме</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track" id="mqTrack"></div>
+  </div>
+
+  <!-- SERVICES -->
+  <section>
+    <div class="wrap">
+      <div class="scroll-reveal">
+        <span class="eyebrow"><span class="num">01</span><span class="slash">//</span><span data-i18n="svc_eye">SERVICES</span></span>
+        <h2 class="h2" data-i18n="svc_h">Что мы умеем для X.</h2>
+        <p class="sub" data-i18n="svc_sub">Четыре базовых услуги, которые покрывают 99% задач роста аккаунта или промо твита. Натуральный приток, разнесён по времени, без рисков для аккаунта.</p>
+      </div>
+      <div class="services-grid scroll-stagger">
+        <div class="svc tilt">
+          <div class="svc-inner">
+            <div>
+              <div class="svc-num">001</div>
+              <svg class="svc-icon" style="margin-top:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div>
+              <div class="svc-title" data-i18n="svc1_t">Подписчики</div>
+              <div class="svc-desc" data-i18n="svc1_d">Реальные аккаунты, постепенный приток в течение дня. От 100 шт.</div>
+              <div class="svc-min" data-i18n="svc1_m">от $0.012 / шт</div>
+            </div>
+          </div>
+          <div class="svc-glow"></div>
+        </div>
+        <div class="svc tilt">
+          <div class="svc-inner">
+            <div>
+              <div class="svc-num">002</div>
+              <svg class="svc-icon" style="margin-top:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </div>
+            <div>
+              <div class="svc-title" data-i18n="svc2_t">Лайки</div>
+              <div class="svc-desc" data-i18n="svc2_d">Мгновенный буст любого твита. От 50 шт.</div>
+              <div class="svc-min" data-i18n="svc2_m">от $0.008 / шт</div>
+            </div>
+          </div>
+          <div class="svc-glow"></div>
+        </div>
+        <div class="svc tilt">
+          <div class="svc-inner">
+            <div>
+              <div class="svc-num">003</div>
+              <svg class="svc-icon" style="margin-top:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </div>
+            <div>
+              <div class="svc-title" data-i18n="svc3_t">Ретвиты</div>
+              <div class="svc-desc" data-i18n="svc3_d">Расшаривание для viral-эффекта. От 25 шт.</div>
+              <div class="svc-min" data-i18n="svc3_m">от $0.018 / шт</div>
+            </div>
+          </div>
+          <div class="svc-glow"></div>
+        </div>
+        <div class="svc tilt">
+          <div class="svc-inner">
+            <div>
+              <div class="svc-num">004</div>
+              <svg class="svc-icon" style="margin-top:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div>
+              <div class="svc-title" data-i18n="svc4_t">Просмотры</div>
+              <div class="svc-desc" data-i18n="svc4_d">Просмотры твитов и Spaces. От 1000 шт.</div>
+              <div class="svc-min" data-i18n="svc4_m">от $0.001 / шт</div>
+            </div>
+          </div>
+          <div class="svc-glow"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dash">
+    <div class="wrap">
+      <div class="scroll-reveal">
+        <span class="eyebrow"><span class="num">02</span><span class="slash">//</span><span data-i18n="d_eye">DASHBOARD</span></span>
+        <h2 class="h2" data-i18n="d_h">Панель оператора в реальном времени.</h2>
+        <p class="sub" data-i18n="d_sub">Каркас будущего админ-дашборда. Видишь кто положил какие ссылки в Telegram-бот и кто пополнил баланс. Подключение к API бота — следующий шаг.</p>
+      </div>
+
+      <div class="dash scroll-reveal">
+        <div class="dash-head">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span data-i18n="d_state">admin.easyboost / live</span>
+          <span style="font-family:var(--mono)" id="dashClock">--:--:--</span>
+        </div>
+
+        <div class="dash-tiles">
+          <div class="tile">
+            <span class="tile-label" data-i18n="d_tile1">Активных клиентов</span>
+            <span class="tile-val"><span class="slot" data-counter="2847"></span></span>
+            <span class="tile-trend">↑ 184 <span data-i18n="d_trend_today">за сутки</span></span>
+          </div>
+          <div class="tile">
+            <span class="tile-label" data-i18n="d_tile2">Ссылок сегодня</span>
+            <span class="tile-val"><span class="slot" data-counter="3192"></span></span>
+            <span class="tile-trend">↑ 12.4% <span data-i18n="d_trend_yest">vs вчера</span></span>
+          </div>
+          <div class="tile">
+            <span class="tile-label" data-i18n="d_tile3">Пополнений сегодня</span>
+            <span class="tile-val"><span class="slot" data-counter="48217"></span><span class="unit">USDT</span></span>
+            <span class="tile-trend">↑ 8.7% <span data-i18n="d_trend_yest2">vs вчера</span></span>
+          </div>
+        </div>
+
+        <div class="dash-tables">
+          <div class="tbl">
+            <div class="tbl-h">
+              <h3 data-i18n="d_links_h">Последние ссылки в боте</h3>
+              <span class="live"><span class="dot"></span>LIVE</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="d_col_client">Клиент</th>
+                  <th data-i18n="d_col_link">Ссылка</th>
+                  <th data-i18n="d_col_status">Статус</th>
+                  <th data-i18n="d_col_when">Когда</th>
+                </tr>
+              </thead>
+              <tbody id="linksBody"></tbody>
+            </table>
+          </div>
+          <div class="tbl">
+            <div class="tbl-h">
+              <h3 data-i18n="d_topups_h">Последние пополнения</h3>
+              <span class="live"><span class="dot"></span>LIVE</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="d_col_client">Клиент</th>
+                  <th data-i18n="d_col_amount">Сумма</th>
+                  <th data-i18n="d_col_when">Когда</th>
+                </tr>
+              </thead>
+              <tbody id="topupBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section>
+    <div class="wrap">
+      <div class="scroll-reveal">
+        <span class="eyebrow"><span class="num">03</span><span class="slash">//</span><span data-i18n="h_eye">HOW IT WORKS</span></span>
+        <h2 class="h2" data-i18n="h_h">Три шага. Меньше минуты.</h2>
+      </div>
+      <div class="how-grid scroll-stagger">
+        <div class="step">
+          <div class="step-num">01</div>
+          <div class="step-t" data-i18n="h_s1_t">Открой бота</div>
+          <div class="step-d" data-i18n="h_s1_d">Открываешь @EasyBoostBot в Telegram. Жмёшь /start, выбираешь язык.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">02</div>
+          <div class="step-t" data-i18n="h_s2_t">Положи ссылку</div>
+          <div class="step-d" data-i18n="h_s2_d">Отправляешь ссылку на твит или профиль X. Выбираешь услугу и объём.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">03</div>
+          <div class="step-t" data-i18n="h_s3_t">Получи рост</div>
+          <div class="step-d" data-i18n="h_s3_d">Оплата Stars или USDT. Старт за 60 секунд. Постепенный естественный приток в течение дня.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section>
+    <div class="wrap">
+      <div class="scroll-reveal">
+        <span class="eyebrow"><span class="num">04</span><span class="slash">//</span><span data-i18n="p_eye">PRICING</span></span>
+        <h2 class="h2" data-i18n="p_h">Тарифы.</h2>
+        <p class="sub" data-i18n="p_sub">Без подписки. Платишь только за пакет, который выбрал в боте. Без скрытых комиссий, без комиссии за пополнение.</p>
+      </div>
+      <div class="price-grid scroll-stagger">
+        <div class="price">
+          <div class="price-name" data-i18n="p1_n">Старт</div>
+          <div class="price-amt">$9<small data-i18n="p_per">/ пакет</small></div>
+          <ul class="price-list">
+            <li data-i18n="p1_l1">До 500 подписчиков</li>
+            <li data-i18n="p1_l2">До 1 500 лайков</li>
+            <li data-i18n="p1_l3">Старт в течение часа</li>
+          </ul>
+          <span class="mag"><a href="#cta" class="btn btn-ghost"><span data-i18n="p_btn">Выбрать</span></a></span>
+        </div>
+        <div class="price pop" data-badge="Хит" id="popPrice">
+          <div class="price-name" data-i18n="p2_n">Рост</div>
+          <div class="price-amt">$39<small data-i18n="p_per">/ пакет</small></div>
+          <ul class="price-list">
+            <li data-i18n="p2_l1">До 5 000 подписчиков</li>
+            <li data-i18n="p2_l2">До 15 000 лайков и ретвитов</li>
+            <li data-i18n="p2_l3">Просмотры до 50 000</li>
+            <li data-i18n="p2_l4">Старт в течение 30 минут</li>
+          </ul>
+          <span class="mag"><a href="#cta" class="btn btn-primary"><span data-i18n="p_btn">Выбрать</span></a></span>
+        </div>
+        <div class="price">
+          <div class="price-name" data-i18n="p3_n">Pro</div>
+          <div class="price-amt">$129<small data-i18n="p_per">/ пакет</small></div>
+          <ul class="price-list">
+            <li data-i18n="p3_l1">До 25 000 подписчиков</li>
+            <li data-i18n="p3_l2">Просмотры до 500 000</li>
+            <li data-i18n="p3_l3">Личный менеджер</li>
+            <li data-i18n="p3_l4">Старт мгновенно</li>
+          </ul>
+          <span class="mag"><a href="#cta" class="btn btn-ghost"><span data-i18n="p_btn">Выбрать</span></a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section id="cta">
+    <div class="wrap">
+      <div class="final-cta scroll-reveal">
+        <h2 data-i18n='cta_h'>Готов поднять охваты?</h2>
+        <p data-i18n="cta_p">30 секунд от регистрации до первого буста. Никаких форм — только Telegram.</p>
+        <span class="mag"><a href="https://t.me/EasyBoostBot" class="btn btn-primary">
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M21.95 4.79L18.6 20.71a1.49 1.49 0 0 1-2.43.74l-4.5-3.32-2.17 2.09a.42.42 0 0 1-.71-.27l-.83-3.95L3.43 13.4a.84.84 0 0 1 .04-1.6L19.95 3a1.5 1.5 0 0 1 2 1.79z"/></svg>
+          <span data-i18n="cta_btn">Открыть @EasyBoostBot</span>
+        </a></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span data-i18n="f_company">© 2026 EasyBoost · <span style="opacity:.6">не аффилированы с X Corp.</span></span>
+    <div class="foot-links">
+      <a href="#" data-i18n="f_terms">Terms</a>
+      <a href="#" data-i18n="f_privacy">Privacy</a>
+      <a href="#" data-i18n="f_support">Support</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ============ i18n ============ */
+const I18N = {
+  ru: {
+    "nav_boost":"Купить",
+    hero_pill:"10 847 заказов сегодня",
+    "hero_l1":"Лёгкий буст", "hero_l2":"для",
+    "hero_lede":"Подписчики, лайки, ретвиты и просмотры в X. Подключи Telegram-бота за 30 секунд — оплата Stars или USDT, постепенный естественный приток.",
+    hero_cta:"Подключить через Telegram", hero_demo:"Посмотреть панель",
+    t_followers:"Подписчики / 24ч", t_likes:"Лайки / 24ч", t_views:"Просмотры / 24ч",
+    t_uptime:"Аптайм 30д", t_uptime_delta:"все системы в норме",
+    svc_eye:"SERVICES", svc_h:"Что мы умеем для X.",
+    svc_sub:"Четыре базовых услуги, которые покрывают 99% задач роста аккаунта или промо твита. Натуральный приток, разнесён по времени, без рисков для аккаунта.",
+    svc1_t:"Подписчики", svc1_d:"Реальные аккаунты, постепенный приток в течение дня. От 100 шт.", svc1_m:"от $0.012 / шт",
+    svc2_t:"Лайки", svc2_d:"Мгновенный буст любого твита. От 50 шт.", svc2_m:"от $0.008 / шт",
+    svc3_t:"Ретвиты", svc3_d:"Расшаривание для viral-эффекта. От 25 шт.", svc3_m:"от $0.018 / шт",
+    svc4_t:"Просмотры", svc4_d:"Просмотры твитов и Spaces. От 1000 шт.", svc4_m:"от $0.001 / шт",
+    d_eye:"DASHBOARD", d_h:"Панель оператора в реальном времени.",
+    d_sub:"Каркас будущего админ-дашборда. Видишь кто положил какие ссылки в Telegram-бот и кто пополнил баланс. Подключение к API бота — следующий шаг.",
+    d_state:"admin.easyboost / live",
+    d_tile1:"Активных клиентов", d_tile2:"Ссылок сегодня", d_tile3:"Пополнений сегодня",
+    d_trend_today:"за сутки", d_trend_yest:"vs вчера", d_trend_yest2:"vs вчера",
+    d_links_h:"Последние ссылки в боте", d_topups_h:"Последние пополнения",
+    d_col_client:"Клиент", d_col_link:"Ссылка", d_col_status:"Статус", d_col_amount:"Сумма", d_col_when:"Когда",
+    h_eye:"HOW IT WORKS", h_h:"Три шага. Меньше минуты.",
+    h_s1_t:"Открой бота", h_s1_d:"Открываешь @EasyBoostBot в Telegram. Жмёшь /start, выбираешь язык.",
+    h_s2_t:"Положи ссылку", h_s2_d:"Отправляешь ссылку на твит или профиль X. Выбираешь услугу и объём.",
+    h_s3_t:"Получи рост", h_s3_d:"Оплата Stars или USDT. Старт за 60 секунд. Постепенный естественный приток в течение дня.",
+    p_eye:"PRICING", p_h:"Тарифы.",
+    p_sub:"Без подписки. Платишь только за пакет, который выбрал в боте. Без скрытых комиссий, без комиссии за пополнение.",
+    p1_n:"Старт", p2_n:"Рост", p3_n:"Pro", p_per:"/ пакет", p_btn:"Выбрать", p_pop:"Хит",
+    p1_l1:"До 500 подписчиков", p1_l2:"До 1 500 лайков", p1_l3:"Старт в течение часа",
+    p2_l1:"До 5 000 подписчиков", p2_l2:"До 15 000 лайков и ретвитов", p2_l3:"Просмотры до 50 000", p2_l4:"Старт в течение 30 минут",
+    p3_l1:"До 25 000 подписчиков", p3_l2:"Просмотры до 500 000", p3_l3:"Личный менеджер", p3_l4:"Старт мгновенно",
+    "cta_h":"Готов поднять охваты?", cta_p:"30 секунд от регистрации до первого буста. Никаких форм — только Telegram.",
+    cta_btn:"Открыть @EasyBoostBot",
+    f_company:"© 2026 EasyBoost · ", f_terms:"Terms", f_privacy:"Privacy", f_support:"Support",
+    badge_ok:"готово", badge_run:"в работе", badge_que:"в очереди",
+    when_now:"только что", when_sec:"с назад", when_min:"м назад", when_hr:"ч назад",
+    mq_topup:"пополнил", mq_order:"оформил заказ", mq_followers:"новых подписчиков", mq_likes:"лайков / мин"
+  },
+  en: {
+    "nav_boost":"Boost",
+    hero_pill:"10,847 orders today",
+    "hero_l1":"Easy boost", "hero_l2":"for",
+    "hero_lede":"Followers, likes, retweets and views on X. Plug in our Telegram bot in 30 seconds — pay with Stars or USDT, gradual natural delivery.",
+    hero_cta:"Open via Telegram", hero_demo:"See the panel",
+    t_followers:"Followers / 24h", t_likes:"Likes / 24h", t_views:"Views / 24h",
+    t_uptime:"Uptime / 30d", t_uptime_delta:"all systems normal",
+    svc_eye:"SERVICES", svc_h:"What we do for X.",
+    svc_sub:"Four core services covering 99% of account growth and tweet promotion needs. Natural pacing, spread across the day, account-safe.",
+    svc1_t:"Followers", svc1_d:"Real accounts, gradual delivery throughout the day. From 100.", svc1_m:"from $0.012 / unit",
+    svc2_t:"Likes", svc2_d:"Instant boost on any tweet. From 50.", svc2_m:"from $0.008 / unit",
+    svc3_t:"Retweets", svc3_d:"Reshares for viral lift. From 25.", svc3_m:"from $0.018 / unit",
+    svc4_t:"Views", svc4_d:"Views on tweets and Spaces. From 1,000.", svc4_m:"from $0.001 / unit",
+    d_eye:"DASHBOARD", d_h:"Live operator panel.",
+    d_sub:"Skeleton of the future admin dashboard. See who submitted which links to the Telegram bot and who topped up balance. Wiring to the bot API is the next step.",
+    d_state:"admin.easyboost / live",
+    d_tile1:"Active clients", d_tile2:"Links today", d_tile3:"Top-ups today",
+    d_trend_today:"in 24h", d_trend_yest:"vs yesterday", d_trend_yest2:"vs yesterday",
+    d_links_h:"Latest links submitted", d_topups_h:"Latest top-ups",
+    d_col_client:"Client", d_col_link:"Link", d_col_status:"Status", d_col_amount:"Amount", d_col_when:"When",
+    h_eye:"HOW IT WORKS", h_h:"Three steps. Under a minute.",
+    h_s1_t:"Open the bot", h_s1_d:"Open @EasyBoostBot in Telegram. Hit /start, pick a language.",
+    h_s2_t:"Drop a link", h_s2_d:"Send a tweet or profile link. Choose service and volume.",
+    h_s3_t:"Get growth", h_s3_d:"Pay with Stars or USDT. Starts in 60 seconds. Gradual natural delivery throughout the day.",
+    p_eye:"PRICING", p_h:"Plans.",
+    p_sub:"No subscription. You only pay for the pack you pick in the bot. No hidden fees, no top-up commission.",
+    p1_n:"Starter", p2_n:"Growth", p3_n:"Pro", p_per:"/ pack", p_btn:"Choose", p_pop:"Top",
+    p1_l1:"Up to 500 followers", p1_l2:"Up to 1,500 likes", p1_l3:"Starts within an hour",
+    p2_l1:"Up to 5,000 followers", p2_l2:"Up to 15,000 likes & retweets", p2_l3:"Views up to 50,000", p2_l4:"Starts within 30 min",
+    p3_l1:"Up to 25,000 followers", p3_l2:"Views up to 500,000", p3_l3:"Personal manager", p3_l4:"Instant start",
+    "cta_h":"Ready to lift your reach?", cta_p:"30 seconds from sign-up to first boost. No forms — just Telegram.",
+    cta_btn:"Open @EasyBoostBot",
+    f_company:"© 2026 EasyBoost · ", f_terms:"Terms", f_privacy:"Privacy", f_support:"Support",
+    badge_ok:"done", badge_run:"running", badge_que:"queued",
+    when_now:"just now", when_sec:"s ago", when_min:"m ago", when_hr:"h ago",
+    mq_topup:"topped up", mq_order:"placed an order", mq_followers:"new followers", mq_likes:"likes / min"
+  },
+  zh: {
+    "nav_boost":"购买",
+    hero_pill:"今日订单 10 847 笔",
+    "hero_l1":"轻松提升", "hero_l2":"用于",
+    "hero_lede":"X 平台的粉丝、点赞、转发和浏览量。30 秒接入 Telegram 机器人 — Stars 或 USDT 付款，自然稳定增长。",
+    hero_cta:"通过 Telegram 接入", hero_demo:"查看面板",
+    t_followers:"粉丝 / 24h", t_likes:"点赞 / 24h", t_views:"浏览 / 24h",
+    t_uptime:"在线率 / 30天", t_uptime_delta:"所有系统正常",
+    svc_eye:"SERVICES", svc_h:"我们为 X 提供的服务。",
+    svc_sub:"四种核心服务，覆盖 99% 账号成长和推文推广需求。自然节奏、全天分散、账号安全。",
+    svc1_t:"粉丝", svc1_d:"真实账号，全天逐步增长。最少 100。", svc1_m:"$0.012 / 个起",
+    svc2_t:"点赞", svc2_d:"即时提升任意推文。最少 50。", svc2_m:"$0.008 / 个起",
+    svc3_t:"转发", svc3_d:"病毒式扩散。最少 25。", svc3_m:"$0.018 / 个起",
+    svc4_t:"浏览", svc4_d:"推文和 Spaces 浏览量。最少 1000。", svc4_m:"$0.001 / 个起",
+    d_eye:"DASHBOARD", d_h:"实时运营面板。",
+    d_sub:"管理员仪表板的骨架。可查看谁向 Telegram 机器人提交了哪些链接，谁充值了余额。下一步是接入机器人 API。",
+    d_state:"admin.easyboost / 实时",
+    d_tile1:"活跃客户", d_tile2:"今日链接", d_tile3:"今日充值",
+    d_trend_today:"24小时内", d_trend_yest:"对比昨日", d_trend_yest2:"对比昨日",
+    d_links_h:"最近提交的链接", d_topups_h:"最近充值",
+    d_col_client:"客户", d_col_link:"链接", d_col_status:"状态", d_col_amount:"金额", d_col_when:"时间",
+    h_eye:"HOW IT WORKS", h_h:"三步。一分钟内。",
+    h_s1_t:"打开机器人", h_s1_d:"在 Telegram 打开 @EasyBoostBot，输入 /start 选择语言。",
+    h_s2_t:"提交链接", h_s2_d:"发送推文或 X 个人链接。选择服务和数量。",
+    h_s3_t:"获得增长", h_s3_d:"Stars 或 USDT 付款。60 秒内开始。全天自然稳定增长。",
+    p_eye:"PRICING", p_h:"套餐。",
+    p_sub:"无订阅。只为选择的套餐付费。无隐藏费用，无充值手续费。",
+    p1_n:"入门", p2_n:"成长", p3_n:"专业", p_per:"/ 套餐", p_btn:"选择", p_pop:"热门",
+    p1_l1:"最多 500 粉丝", p1_l2:"最多 1 500 点赞", p1_l3:"1 小时内开始",
+    p2_l1:"最多 5 000 粉丝", p2_l2:"最多 15 000 点赞和转发", p2_l3:"最多 50 000 浏览", p2_l4:"30 分钟内开始",
+    p3_l1:"最多 25 000 粉丝", p3_l2:"最多 500 000 浏览", p3_l3:"专属经理", p3_l4:"立即开始",
+    "cta_h":"准备好提升影响力了吗？", cta_p:"30 秒完成注册到首次提升。无表单 — 仅需 Telegram。",
+    cta_btn:"打开 @EasyBoostBot",
+    f_company:"© 2026 EasyBoost · ", f_terms:"条款", f_privacy:"隐私", f_support:"支持",
+    badge_ok:"完成", badge_run:"进行中", badge_que:"排队中",
+    when_now:"刚刚", when_sec:"秒前", when_min:"分钟前", when_hr:"小时前",
+    mq_topup:"已充值", mq_order:"已下单", mq_followers:"新粉丝", mq_likes:"赞 / 分"
+  },
+  es: {
+    "nav_boost":"Comprar",
+    hero_pill:"10 847 pedidos hoy",
+    "hero_l1":"Boost fácil", "hero_l2":"para",
+    "hero_lede":"Seguidores, me gusta, retweets y vistas en X. Conecta el bot de Telegram en 30 segundos — paga con Stars o USDT, entrega gradual natural.",
+    hero_cta:"Abrir en Telegram", hero_demo:"Ver el panel",
+    t_followers:"Seguidores / 24h", t_likes:"Me gusta / 24h", t_views:"Vistas / 24h",
+    t_uptime:"Disponibilidad 30d", t_uptime_delta:"todos los sistemas OK",
+    svc_eye:"SERVICES", svc_h:"Lo que hacemos para X.",
+    svc_sub:"Cuatro servicios centrales que cubren el 99% de las necesidades de crecimiento de cuenta y promoción de tweets. Ritmo natural, distribuido durante el día, seguro para la cuenta.",
+    svc1_t:"Seguidores", svc1_d:"Cuentas reales, entrega gradual durante el día. Desde 100.", svc1_m:"desde $0.012 / ud",
+    svc2_t:"Me gusta", svc2_d:"Boost instantáneo en cualquier tweet. Desde 50.", svc2_m:"desde $0.008 / ud",
+    svc3_t:"Retweets", svc3_d:"Recompartir para efecto viral. Desde 25.", svc3_m:"desde $0.018 / ud",
+    svc4_t:"Vistas", svc4_d:"Vistas en tweets y Spaces. Desde 1000.", svc4_m:"desde $0.001 / ud",
+    d_eye:"DASHBOARD", d_h:"Panel de operador en vivo.",
+    d_sub:"Esqueleto del futuro panel de administración. Mira quién envió qué enlaces al bot de Telegram y quién recargó saldo. Conectar la API del bot es el siguiente paso.",
+    d_state:"admin.easyboost / live",
+    d_tile1:"Clientes activos", d_tile2:"Enlaces hoy", d_tile3:"Recargas hoy",
+    d_trend_today:"en 24h", d_trend_yest:"vs ayer", d_trend_yest2:"vs ayer",
+    d_links_h:"Últimos enlaces", d_topups_h:"Últimas recargas",
+    d_col_client:"Cliente", d_col_link:"Enlace", d_col_status:"Estado", d_col_amount:"Monto", d_col_when:"Cuándo",
+    h_eye:"HOW IT WORKS", h_h:"Tres pasos. Menos de un minuto.",
+    h_s1_t:"Abre el bot", h_s1_d:"Abre @EasyBoostBot en Telegram. Pulsa /start, elige idioma.",
+    h_s2_t:"Pega un enlace", h_s2_d:"Envía un enlace de tweet o perfil de X. Elige servicio y volumen.",
+    h_s3_t:"Recibe crecimiento", h_s3_d:"Paga con Stars o USDT. Empieza en 60 segundos. Entrega gradual natural durante el día.",
+    p_eye:"PRICING", p_h:"Tarifas.",
+    p_sub:"Sin suscripción. Solo pagas por el paquete que elijas en el bot. Sin tarifas ocultas, sin comisión de recarga.",
+    p1_n:"Inicio", p2_n:"Crecimiento", p3_n:"Pro", p_per:"/ paquete", p_btn:"Elegir", p_pop:"Top",
+    p1_l1:"Hasta 500 seguidores", p1_l2:"Hasta 1 500 me gusta", p1_l3:"Empieza en una hora",
+    p2_l1:"Hasta 5 000 seguidores", p2_l2:"Hasta 15 000 me gusta y retweets", p2_l3:"Vistas hasta 50 000", p2_l4:"Empieza en 30 min",
+    p3_l1:"Hasta 25 000 seguidores", p3_l2:"Vistas hasta 500 000", p3_l3:"Gerente personal", p3_l4:"Inicio inmediato",
+    "cta_h":"¿Listo para subir tu alcance?", cta_p:"30 segundos desde el registro hasta el primer boost. Sin formularios — solo Telegram.",
+    cta_btn:"Abrir @EasyBoostBot",
+    f_company:"© 2026 EasyBoost · ", f_terms:"Términos", f_privacy:"Privacidad", f_support:"Soporte",
+    badge_ok:"hecho", badge_run:"en curso", badge_que:"en cola",
+    when_now:"ahora", when_sec:"s", when_min:"min", when_hr:"h",
+    mq_topup:"recargó", mq_order:"hizo un pedido", mq_followers:"nuevos seguidores", mq_likes:"me gusta / min"
+  }
+};
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let currentLang = (localStorage.getItem('eb_lang')) || 'ru';
+
+function localeFor(l){return l==='en'?'en-US':l==='zh'?'zh-CN':l==='es'?'es-ES':'ru-RU'}
+
+function applyI18n(lang){
+  currentLang = lang; localStorage.setItem('eb_lang', lang);
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    if (I18N[lang] && I18N[lang][k] !== undefined) el.textContent = I18N[lang][k];
+  });
+  // pop badge
+  const pop = document.getElementById('popPrice');
+  if (pop) pop.setAttribute('data-badge', I18N[lang].p_pop);
+  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));
+  buildKineticHero();
+  buildMarquee();
+  renderTables();
+}
+document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>applyI18n(b.dataset.lang)));
+
+/* ============ theme ============ */
+const root = document.documentElement;
+const savedTheme = localStorage.getItem('eb_theme');
+if (savedTheme) root.setAttribute('data-theme', savedTheme);
+document.getElementById('themeBtn').addEventListener('click',()=>{
+  const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  localStorage.setItem('eb_theme', next);
+});
+
+/* ============ logo wordmark stagger ============ */
+(function(){
+  const word='EasyBoost';
+  const host=document.getElementById('logoWord');
+  if(!host) return;
+  host.innerHTML = word.split('').map((c,i)=>`<span style="animation-delay:${.15+i*.04}s">${c}</span>`).join('');
+})();
+
+/* ============ kinetic hero typography ============ */
+function buildKineticHero(){
+  ['ktLine1','ktLine2'].forEach((id, idx)=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    const txt = el.textContent.trim();
+    const words = txt.split(/\s+/);
+    const baseDelay = idx === 0 ? .15 : .55;
+    const html = words.map((w,wi)=>{
+      // each word as kt-word, each char as inner span
+      const chars = [...w].map((c,ci)=>{
+        const d = baseDelay + wi*.07 + ci*.025;
+        return `<span style="animation-delay:${d.toFixed(3)}s">${c==' '?'&nbsp;':c}</span>`;
+      }).join('');
+      return `<span class="kt-word"><span style="display:inline-block">${chars.replace(/<span([^>]*)>/g,'<span class="kt-char"$1>')}</span></span>`;
+    }).join(' ');
+    // simpler: render words with chars wrapped in kt-char
+    el.innerHTML = words.map((w,wi)=>{
+      const chars = [...w].map((c,ci)=>{
+        const d = baseDelay + wi*.06 + ci*.028;
+        return `<span class="kt-char"><span style="animation-delay:${d.toFixed(3)}s">${c}</span></span>`;
+      }).join('');
+      return `<span class="kt-word">${chars}</span>`;
+    }).join(' ');
+  });
+  // trigger run
+  document.querySelectorAll('.kt').forEach(el=>{
+    el.classList.remove('kt-run');
+    void el.offsetWidth;
+    el.classList.add('kt-run');
+  });
+}
+
+/* ============ slot machine counters ============ */
+function fmtNumber(n){return Number(n).toLocaleString(localeFor(currentLang))}
+function buildSlot(host, val){
+  const formatted = fmtNumber(val);
+  host.innerHTML = '';
+  for (const ch of formatted){
+    if (/\d/.test(ch)){
+      const cell = document.createElement('span');
+      cell.className = 'slot-d';
+      const col = document.createElement('span');
+      col.className = 'slot-col';
+      for (let i=0;i<10;i++){
+        const s = document.createElement('span');
+        s.textContent = i;
+        col.appendChild(s);
+      }
+      cell.appendChild(col);
+      cell._col = col;
+      cell._digit = parseInt(ch,10);
+      host.appendChild(cell);
+    } else {
+      const sep = document.createElement('span');
+      sep.className = 'slot-d sep';
+      sep.textContent = ch;
+      host.appendChild(sep);
+    }
+  }
+}
+function setSlot(host, val, opts={}){
+  const formatted = fmtNumber(val);
+  // rebuild structure if length differs
+  if (host.children.length !== formatted.length){
+    buildSlot(host, val);
+  }
+  // animate each digit
+  let i = 0;
+  for (const ch of formatted){
+    const cell = host.children[i++];
+    if (!cell) continue;
+    if (/\d/.test(ch) && cell._col){
+      const target = parseInt(ch,10);
+      requestAnimationFrame(()=>{
+        cell._col.style.transform = `translateY(-${target}em)`;
+      });
+      cell._digit = target;
+    } else {
+      cell.textContent = ch;
+    }
+  }
+}
+function animateSlotTo(host, target, dur=1600){
+  buildSlot(host, 0);
+  if (REDUCED){ setSlot(host, target); return; }
+  const start = performance.now();
+  const easeOutExpo = t => t===1?1:1-Math.pow(2,-10*t);
+  function tick(t){
+    const p = Math.min(1, (t-start)/dur);
+    const v = Math.round(target * easeOutExpo(p));
+    setSlot(host, v);
+    if (p<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+const slotObserver = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if (e.isIntersecting && !e.target.dataset.run){
+      e.target.dataset.run = '1';
+      animateSlotTo(e.target, parseInt(e.target.dataset.counter,10));
+    }
+  });
+},{threshold:.4});
+document.querySelectorAll('.slot[data-counter]').forEach(el=>slotObserver.observe(el));
+
+/* ============ scroll reveals (richer) ============ */
+const reveal = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if (e.isIntersecting){ e.target.classList.add('in'); reveal.unobserve(e.target); }
+  });
+},{threshold:.12,rootMargin:'0px 0px -60px 0px'});
+document.querySelectorAll('.scroll-reveal,.scroll-stagger').forEach(el=>reveal.observe(el));
+
+/* ============ scroll-linked hero shrink ============ */
+(function(){
+  const target = document.getElementById('heroShrink');
+  if (!target || REDUCED) return;
+  let ticking = false;
+  function update(){
+    const y = window.scrollY;
+    const max = 500;
+    const p = Math.min(1, y/max);
+    const scale = 1 - p*0.12;
+    const opacity = 1 - p*0.85;
+    const ty = -p*40;
+    target.style.transform = `translate3d(0,${ty}px,0) scale(${scale})`;
+    target.style.opacity = opacity.toFixed(3);
+    ticking = false;
+  }
+  window.addEventListener('scroll',()=>{
+    if (!ticking){ requestAnimationFrame(update); ticking=true; }
+  },{passive:true});
+})();
+
+/* ============ magnetic buttons ============ */
+(function(){
+  if (REDUCED) return;
+  const RADIUS = 80;
+  document.querySelectorAll('.mag').forEach(host=>{
+    const child = host.firstElementChild || host;
+    let raf=0;
+    function move(e){
+      const rect = host.getBoundingClientRect();
+      const cx = rect.left + rect.width/2;
+      const cy = rect.top + rect.height/2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx,dy);
+      if (dist < RADIUS + Math.max(rect.width,rect.height)/2){
+        const pull = Math.min(1, RADIUS/(dist+RADIUS)) * 0.35;
+        host.style.transform = `translate3d(${dx*pull}px,${dy*pull}px,0)`;
+      } else {
+        host.style.transform = 'translate3d(0,0,0)';
+      }
+    }
+    function reset(){ host.style.transform='translate3d(0,0,0)'; }
+    window.addEventListener('mousemove',e=>{
+      if (raf) return;
+      raf = requestAnimationFrame(()=>{ move(e); raf=0; });
+    },{passive:true});
+    host.addEventListener('mouseleave', reset);
+  });
+})();
+
+/* ============ animated dot grid (canvas) ============ */
+(function(){
+  if (REDUCED) return;
+  const canvas = document.getElementById('heroDots');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W=0,H=0,DPR=Math.min(2,window.devicePixelRatio||1);
+  let mx=-9999,my=-9999;
+  function resize(){
+    const sec = canvas.parentElement;
+    const rect = sec.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    canvas.width = W*DPR; canvas.height = H*DPR;
+    canvas.style.width=W+'px'; canvas.style.height=H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  window.addEventListener('mousemove', e=>{
+    const rect = canvas.getBoundingClientRect();
+    mx = e.clientX - rect.left;
+    my = e.clientY - rect.top;
+  },{passive:true});
+  canvas.addEventListener('mouseleave',()=>{mx=-9999;my=-9999});
+  const SP = 28;
+  function isDark(){return root.getAttribute('data-theme')!=='light'}
+  function loop(){
+    ctx.clearRect(0,0,W,H);
+    const dark = isDark();
+    const cols = Math.ceil(W/SP)+1;
+    const rows = Math.ceil(H/SP)+1;
+    for (let i=0;i<cols;i++){
+      for (let j=0;j<rows;j++){
+        const x = i*SP, y = j*SP;
+        const dx = x-mx, dy = y-my;
+        const d = Math.hypot(dx,dy);
+        const t = Math.max(0, 1 - d/180);
+        const baseA = dark ? 0.06 : 0.10;
+        const a = baseA + t*0.55;
+        const r = 1 + t*1.6;
+        ctx.beginPath();
+        ctx.fillStyle = dark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+        ctx.arc(x,y,r,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ============ card 3D tilt ============ */
+(function(){
+  if (REDUCED) return;
+  document.querySelectorAll('.svc.tilt').forEach(card=>{
+    const inner = card.querySelector('.svc-inner') || card;
+    let raf=0;
+    card.addEventListener('mousemove', e=>{
+      const rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left)/rect.width - .5;
+      const py = (e.clientY - rect.top)/rect.height - .5;
+      if (raf) return;
+      raf = requestAnimationFrame(()=>{
+        inner.style.transform = `rotateX(${(-py*5).toFixed(2)}deg) rotateY(${(px*6).toFixed(2)}deg) translateZ(0)`;
+        raf=0;
+      });
+    });
+    card.addEventListener('mouseleave',()=>{
+      inner.style.transform = 'rotateX(0) rotateY(0) translateZ(0)';
+    });
+  });
+})();
+
+/* ============ live clock ============ */
+function tickClock(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('dashClock').textContent = pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+}
+setInterval(tickClock, 1000); tickClock();
+
+/* ============ marquee ============ */
+function buildMarquee(){
+  const t = I18N[currentLang];
+  const items = [
+    `<i>+127</i> ${t.mq_followers}`,
+    `@nikita_x ${t.mq_topup} <i>$25</i>`,
+    `@maria_k ${t.mq_order}`,
+    `<i>+43</i> ${t.mq_likes}`,
+    `@dmitri_s ${t.mq_topup} <i>$129</i>`,
+    `<i>+312</i> ${t.mq_followers}`,
+    `@wei_zhang ${t.mq_order}`,
+    `<i>+88</i> ${t.mq_likes}`,
+    `@jose_r ${t.mq_topup} <i>$75</i>`,
+    `<i>+201</i> ${t.mq_followers}`,
+    `@levelsio ${t.mq_order}`,
+    `<i>+67</i> ${t.mq_likes}`
+  ];
+  const seq = items.map(s=>`<span>${s}</span><span class="dotsep"></span>`).join('');
+  const track = document.getElementById('mqTrack');
+  track.innerHTML = seq + seq; // duplicate for seamless wrap
+}
+
+/* ============ mock data ============ */
+const NAMES = ['nikita_x','aleksey_v','maria_k','dmitri_s','olga_p','ruslan_r','katya_l','viktor_n','tanya_m','egor_b','wei_zhang','jose_r','alex_t','anna_h','pavel_s'];
+const handles = (n)=>'@'+n;
+const TWEETS = [
+  'https://x.com/elonmusk/status/1842918273645091840',
+  'https://x.com/sama/status/1843001827361928272',
+  'https://x.com/vercel/status/1841902837465120384',
+  'https://x.com/naval/status/1842773901827364920',
+  'https://x.com/balajis/status/1843190928301746102',
+  'https://x.com/lexfridman/status/1841827364920183746',
+  'https://x.com/karpathy/status/1842091038475629301',
+  'https://x.com/pmarca/status/1843001928374651002',
+  'https://x.com/jack/status/1842736490182736490',
+  'https://x.com/levelsio/status/1843827465019283746',
+  'https://x.com/shl/status/1842911827463928271',
+  'https://x.com/dhh/status/1842746591827364729'
+];
+const STATUSES = ['ok','run','que'];
+function nowTs(){return Date.now()}
+function genLinks(n){
+  const out = [];
+  for (let i=0;i<n;i++){
+    const name = NAMES[Math.floor(Math.random()*NAMES.length)];
+    const tw = TWEETS[Math.floor(Math.random()*TWEETS.length)];
+    const ageSec = Math.floor(Math.random()*60*180);
+    out.push({client:handles(name), link:tw, status: STATUSES[Math.floor(Math.random()*STATUSES.length)], ts: nowTs() - ageSec*1000});
+  }
+  return out.sort((a,b)=>b.ts - a.ts);
+}
+function genTopups(n){
+  const out=[];
+  for (let i=0;i<n;i++){
+    const name = NAMES[Math.floor(Math.random()*NAMES.length)];
+    const amt = [5,9,15,25,39,75,99,129,250][Math.floor(Math.random()*9)];
+    const ageSec = Math.floor(Math.random()*60*180);
+    out.push({client:handles(name), amount:amt, ts: nowTs() - ageSec*1000});
+  }
+  return out.sort((a,b)=>b.ts - a.ts);
+}
+function fmtAgo(ts){
+  const t = I18N[currentLang];
+  const diff = Math.floor((nowTs() - ts)/1000);
+  if (diff < 5) return t.when_now;
+  if (diff < 60) return diff + (currentLang==='ru' || currentLang==='zh' ? ' ' : ' ') + t.when_sec;
+  const m = Math.floor(diff/60);
+  if (m < 60) return m + ' ' + t.when_min;
+  return Math.floor(m/60) + ' ' + t.when_hr;
+}
+function initials(s){return s.replace('@','').slice(0,2).toUpperCase()}
+function shortLink(u){return u.replace('https://','').slice(0, 32) + '…'}
+
+let currentLinks = genLinks(7);
+let currentTopups = genTopups(6);
+
+function renderTables(){
+  const t = I18N[currentLang];
+  const linksHtml = currentLinks.map(r=>`
+    <tr>
+      <td><span class="col-client"><span class="avatar">${initials(r.client)}</span>${r.client}</span></td>
+      <td><span class="link-cell">${shortLink(r.link)}</span></td>
+      <td><span class="badge ${r.status}">${t['badge_'+r.status]}</span></td>
+      <td><span class="when" data-ts="${r.ts}">${fmtAgo(r.ts)}</span></td>
+    </tr>
+  `).join('');
+  document.getElementById('linksBody').innerHTML = linksHtml;
+
+  const topupsHtml = currentTopups.map(r=>`
+    <tr>
+      <td><span class="col-client"><span class="avatar">${initials(r.client)}</span>${r.client}</span></td>
+      <td><span class="amount">+${r.amount.toLocaleString()} USDT</span></td>
+      <td><span class="when" data-ts="${r.ts}">${fmtAgo(r.ts)}</span></td>
+    </tr>
+  `).join('');
+  document.getElementById('topupBody').innerHTML = topupsHtml;
+}
+
+/* ticking "ago" labels every second */
+setInterval(()=>{
+  document.querySelectorAll('.when[data-ts]').forEach(el=>{
+    const ts = parseInt(el.getAttribute('data-ts'),10);
+    if (!isNaN(ts)) el.textContent = fmtAgo(ts);
+  });
+}, 1000);
+
+/* simulate live updates: add a row every ~6s */
+setInterval(()=>{
+  const newLink = genLinks(1)[0]; newLink.ts = nowTs();
+  currentLinks.unshift(newLink); currentLinks = currentLinks.slice(0,7);
+  if (Math.random() > .5){
+    const newTop = genTopups(1)[0]; newTop.ts = nowTs();
+    currentTopups.unshift(newTop); currentTopups = currentTopups.slice(0,6);
+  }
+  renderTables();
+}, 6000);
+
+/* initial */
+applyI18n(currentLang);
+</script>
+</body>
+</html>
